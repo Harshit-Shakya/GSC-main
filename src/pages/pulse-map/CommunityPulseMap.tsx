@@ -643,7 +643,7 @@ function createMapMarker(options: {
     });
 
     if (options.onClick) {
-      marker.addListener('click', options.onClick);
+      marker.addEventListener('gmp-click', options.onClick);
     }
 
     return marker;
@@ -695,13 +695,13 @@ export function CommunityPulseMap() {
   const volunteerMarkersRef = useRef<MapMarker[]>([]);
   const weatherCirclesRef = useRef<google.maps.Circle[]>([]);
   const dataLayerRef = useRef<google.maps.Data | null>(null);
-  const hasLiveNeedDataRef = useRef(false);
-  const hasLiveVolunteerDataRef = useRef(false);
 
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [needReports, setNeedReports] = useState<NeedReport[]>(DEMO_NEED_REPORTS);
-  const [volunteerPositions, setVolunteerPositions] = useState<VolunteerPosition[]>(DEMO_VOLUNTEER_POSITIONS);
+  const [needStatus, setNeedStatus] = useState('Connecting to reports…');
+  const [rosterStatus, setRosterStatus] = useState('Connecting to volunteers…');
+  const [needReports, setNeedReports] = useState<NeedReport[]>(import.meta.env.DEV ? DEMO_NEED_REPORTS : []);
+  const [volunteerPositions, setVolunteerPositions] = useState<VolunteerPosition[]>(import.meta.env.DEV ? DEMO_VOLUNTEER_POSITIONS : []);
   const [selectedNeedId, setSelectedNeedId] = useState('');
   const [useNeedApiFallback, setUseNeedApiFallback] = useState(false);
   const [filters, setFilters] = useState<Record<StatusFilterKey, boolean>>({
@@ -804,9 +804,8 @@ export function CommunityPulseMap() {
 
     if (!response.success) {
       console.warn('Pulse map backend need fallback failed:', response.error);
-      if (!hasLiveNeedDataRef.current) {
-        setNeedReports(DEMO_NEED_REPORTS);
-      }
+      setNeedStatus('Reports unavailable');
+      setNeedReports([]);
       return;
     }
 
@@ -819,12 +818,8 @@ export function CommunityPulseMap() {
           typeof report.location?.latitude === 'number' && typeof report.location?.longitude === 'number'
       );
 
-    if (nextReports.length > 0) {
-      hasLiveNeedDataRef.current = true;
-      setNeedReports(nextReports);
-    } else if (!hasLiveNeedDataRef.current) {
-      setNeedReports(DEMO_NEED_REPORTS);
-    }
+    setNeedStatus('Reports from API');
+    setNeedReports(nextReports);
   }, []);
 
   useEffect(() => {
@@ -902,14 +897,9 @@ export function CommunityPulseMap() {
               typeof report.location?.latitude === 'number' && typeof report.location?.longitude === 'number'
           );
 
-        if (nextReports.length > 0) {
-          hasLiveNeedDataRef.current = true;
-          setUseNeedApiFallback(false);
-          setNeedReports(nextReports);
-          setError(null);
-        } else if (!hasLiveNeedDataRef.current) {
-          setNeedReports(DEMO_NEED_REPORTS);
-        }
+        setNeedStatus(snapshot.metadata.fromCache ? 'Cached reports' : 'Firestore reports');
+        setUseNeedApiFallback(false);
+        setNeedReports(nextReports);
       },
       (snapshotError) => {
         console.warn('Pulse map need listener unavailable; using backend API fallback:', snapshotError);
@@ -945,16 +935,13 @@ export function CommunityPulseMap() {
       volunteerQuery,
       (snapshot) => {
         const nextVolunteers = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as VolunteerPosition));
-        if (nextVolunteers.length > 0) {
-          hasLiveVolunteerDataRef.current = true;
-          setVolunteerPositions(nextVolunteers);
-        } else if (!hasLiveVolunteerDataRef.current) {
-          setVolunteerPositions(DEMO_VOLUNTEER_POSITIONS);
-        }
+        setRosterStatus(snapshot.metadata.fromCache ? 'Cached roster' : 'Firestore roster');
+        setVolunteerPositions(nextVolunteers);
       },
       (snapshotError) => {
-        console.warn('Pulse map volunteer listener unavailable; showing seeded responder positions:', snapshotError);
-        setVolunteerPositions(DEMO_VOLUNTEER_POSITIONS);
+        console.warn('Pulse map volunteer listener unavailable:', snapshotError);
+        setRosterStatus('Roster unavailable');
+        setVolunteerPositions([]);
       }
     );
 
@@ -1090,14 +1077,6 @@ export function CommunityPulseMap() {
       streetViewControl: false,
       gestureHandling: 'greedy',
       zoomControl: true,
-      styles: [
-        { featureType: 'administrative.country', stylers: [{ visibility: 'off' }] },
-        { featureType: 'administrative.province', stylers: [{ visibility: 'off' }] },
-        { featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] },
-        { featureType: 'transit.station', stylers: [{ visibility: 'off' }] },
-        { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#d7c2a6' }] },
-        { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#b2d9d0' }] },
-      ],
     });
 
     setError(null);
@@ -1113,6 +1092,7 @@ export function CommunityPulseMap() {
       <section className={styles.hero}>
         <div>
           <div className={styles.eyebrow}>Delhi Operations Atlas</div>
+          <p role="status">{needStatus} · {rosterStatus}</p>
           <h2>
             Live field pressure,
             <br />
@@ -1421,12 +1401,12 @@ export function CommunityPulseMap() {
                 <span>Total free volunteer dots visible on the map right now.</span>
               </article>
               <article className={styles.cueCard}>
-                <strong>{curatedVolunteers[0]?.location?.district || 'No district selected'}</strong>
-                <span>Best district match in the roster relative to the currently selected need.</span>
+                <strong>{selectedNeed ? curatedVolunteers[0]?.location?.district || 'No volunteer available' : 'Select a need'}</strong>
+                <span>District of the first suggested volunteer.</span>
               </article>
               <article className={styles.cueCard}>
-                <strong>{Math.round((curatedVolunteers[0]?.reliability || 0) * 100)}%</strong>
-                <span>Top visible responder reliability after duplicate volunteer profiles are collapsed.</span>
+                <strong>{selectedNeed && curatedVolunteers[0] ? Math.round(curatedVolunteers[0].reliability * 100) + '%' : '—'}</strong>
+                <span>Reliability of the first suggested volunteer.</span>
               </article>
             </div>
           </div>
