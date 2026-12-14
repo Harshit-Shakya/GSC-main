@@ -16,7 +16,7 @@ import { UserRole, UserRoleType } from '../models/User';
 export const authRouter = Router();
 
 // Prototype auth bypass can be enabled explicitly for hosted demos.
-const DEV_MODE = process.env.NODE_ENV === 'development' || process.env.PROTOTYPE_AUTH_BYPASS === 'true';
+const DEV_MODE = process.env.NODE_ENV === 'development' && process.env.PROTOTYPE_AUTH_BYPASS === 'true';
 const DEV_TOKEN = 'dev-mock-token-for-prototype';
 
 const DEV_USER = {

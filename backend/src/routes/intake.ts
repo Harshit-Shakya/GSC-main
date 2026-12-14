@@ -408,3 +408,14 @@ intakeRouter.post('/batch', verifyToken, async (req: Request, res: Response, nex
     next(error);
   }
 });
+
+intakeRouter.get('/my-reports/:id/status', verifyToken, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!/^[a-z0-9_-]{1,128}$/i.test(req.params.id)) throw createError('Invalid report ID', 400, 'INVALID_ID');
+    const report = (await getFirestore().collection('needReports').doc(req.params.id).get()).data();
+    if (!report || report.reporterId !== (req as any).user.uid) {
+      throw createError('Report not found for this account', 404, 'REPORT_NOT_FOUND');
+    }
+    res.json({ success: true, data: { status: report.status } });
+  } catch (error) { next(error); }
+});
