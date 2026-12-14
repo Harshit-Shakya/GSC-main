@@ -1,7 +1,14 @@
 {
+  "installCommand": "npm ci && npm ci --prefix backend --include=dev",
+  "buildCommand": "npm run build --prefix backend && VITE_API_BASE_URL=/api npm run build",
+  "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/api/:path*",
+      "destination": "/api"
+    },
+    {
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]
