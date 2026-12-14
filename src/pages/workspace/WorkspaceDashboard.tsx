@@ -116,7 +116,7 @@ export function WorkspaceDashboard() {
 
   const liveRibbon = summary?.highlights?.length
     ? summary.highlights
-    : [{ text: loading ? 'Loading live operational highlights...' : 'No live updates yet - seed data or recent activity will appear here.', accent: 'jade' as const }];
+    : [{ text: error ? 'Updates unavailable' : loading ? 'Loading live operational highlights...' : 'No live updates yet - seed data or recent activity will appear here.', accent: 'jade' as const }];
 
   const delhiZones = summary?.districtSnapshots?.length
     ? summary.districtSnapshots
@@ -152,8 +152,8 @@ export function WorkspaceDashboard() {
             data-accent={stat.accent}
           >
             <span className={styles.statLabel}>{stat.label}</span>
-            <strong className={styles.statValue}>{stat.value}</strong>
-            <span className={styles.statHint}>{stat.hint}</span>
+            <strong className={styles.statValue}>{error ? '—' : stat.value}</strong>
+            <span className={styles.statHint}>{error ? 'Data unavailable' : stat.hint}</span>
           </article>
         ))}
       </section>
