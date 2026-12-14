@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGeolocation } from '../../../hooks/useGeolocation';
-import { submitReport } from '../../../services/api';
+import { submitReport, getOwnReportStatus } from '../../../services/api';
 import { CategoryMetadata, IntakeSource } from '../../../types';
 import type { Location, NeedCategoryType } from '../../../types';
 import LocationPresetPicker from '../../../components/shared/LocationPresetPicker';
@@ -33,6 +33,7 @@ interface Message {
 }
 
 type ConversationStep =
+  | 'check_status'
   | 'greeting'
   | 'help_prompt'
   | 'ask_need'
@@ -217,11 +218,8 @@ export function WhatsAppIntake({ onSuccess, onError }: WhatsAppIntakeProps) {
             'multi'
           );
         } else if (response.toLowerCase().includes('status')) {
-          await addBotMessage(
-            'To check report status, please visit the dashboard. This simulation focuses on report submission.',
-            ['Report a need', 'Help']
-          );
-          setStep('help_prompt');
+          setStep('check_status');
+          await addBotMessage('Enter your report ID or type cancel.');
         } else if (response.toLowerCase().includes('help')) {
           await addBotMessage(
             `${BOT_NAME} helps you report community needs:\n\n` +
@@ -237,6 +235,20 @@ export function WhatsAppIntake({ onSuccess, onError }: WhatsAppIntakeProps) {
         }
         break;
 
+      case 'check_status': {
+        let message = 'What would you like to do?';
+        if (response.toLowerCase() !== 'cancel') {
+          if (!/^[a-z0-9_-]{1,128}$/i.test(response)) {
+            await addBotMessage('Enter a valid ID or type cancel.');
+            break;
+          }
+          const result = await getOwnReportStatus(response);
+          message = result.success && result.data ? 'Report status: ' + result.data.status : result.error?.message || 'Unable to retrieve status.';
+        }
+        setStep('greeting');
+        await addBotMessage(message, QUICK_REPLIES.greeting);
+        break;
+      }
       case 'help_prompt':
         if (response.toLowerCase().includes('report')) {
           setStep('ask_need');
@@ -296,14 +308,7 @@ export function WhatsAppIntake({ onSuccess, onError }: WhatsAppIntakeProps) {
       }
 
       case 'ask_location':
-        await applyResolvedLocation(
-          {
-            latitude: 0,
-            longitude: 0,
-            address: response,
-          },
-          response
-        );
+        await addBotMessage('Choose an area in the location picker or use GPS.');
         break;
 
       case 'confirm':
@@ -361,9 +366,10 @@ export function WhatsAppIntake({ onSuccess, onError }: WhatsAppIntakeProps) {
     try {
       await addBotMessage('Submitting your report...');
 
+      if (!reportData.location) throw new Error('Confirm the report location first.');
       const result = await submitReport({
         description: reportData.description,
-        location: reportData.location || { latitude: 0, longitude: 0 },
+        location: reportData.location,
         source: IntakeSource.WHATSAPP,
         language: 'en',
         category: reportData.category as NeedCategoryType,
