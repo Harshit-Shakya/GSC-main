@@ -279,7 +279,7 @@ function InteractiveHexDemo() {
           transition={{ duration: 1.5, repeat: Infinity }}
         >
           <span className={styles.liveDot} />
-          LIVE
+          DEMO
         </motion.div>
       </div>
 
@@ -535,7 +535,7 @@ function DemoModal({
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Demo video"
+            aria-label="How it works"
             className={styles.modalPanel}
             initial={{ scale: 0.94, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
@@ -552,7 +552,7 @@ function DemoModal({
                 <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
             </button>
-            <p className={styles.modalPlaceholder}>Demo video will be embedded here</p>
+            <p className={styles.modalPlaceholder}>Report a need with a location. A coordinator reviews the case and suggested volunteers. The assigned volunteer can then track the mission and record completion.</p>
           </motion.div>
         </motion.div>
       )}
@@ -687,12 +687,12 @@ function Hero() {
               type="button"
               className="btn btn-ghost"
               onClick={() => setDemoOpen(true)}
-              aria-label="Watch the SevaSetu demo video"
+              aria-label="Read the SevaSetu walkthrough"
             >
               <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
                 <path d="M5 3L14 8L5 13Z" />
               </svg>
-              Watch the Demo
+              How it works
             </button>
           </motion.div>
 
