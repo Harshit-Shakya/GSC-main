@@ -68,7 +68,7 @@ function cosineSimilarity(a: number[], b: number[]): number {
 
 async function getEmbedding(text: string): Promise<number[]> {
   const genai = getGeminiClient();
-  const model = genai.getGenerativeModel({ model: 'text-embedding-004' });
+  const model = genai.getGenerativeModel({ model: process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001' });
   const result = await model.embedContent(text);
   return result.embedding.values;
 }

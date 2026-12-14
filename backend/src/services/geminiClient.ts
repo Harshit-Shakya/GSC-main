@@ -28,8 +28,8 @@ type StructuredResult<T> = {
   meta: AiExecutionMeta;
 };
 
-const FLASH_MODEL = process.env.GEMINI_FLASH_MODEL || 'gemini-1.5-flash';
-const PRO_MODEL = process.env.GEMINI_PRO_MODEL || 'gemini-1.5-pro';
+const FLASH_MODEL = process.env.GEMINI_FLASH_MODEL || 'gemini-3.1-flash-lite';
+const PRO_MODEL = process.env.GEMINI_PRO_MODEL || 'gemini-3.1-flash-lite';
 
 let geminiClient: GoogleGenerativeAI | null = null;
 let cachedApiKey: string | null = null;
