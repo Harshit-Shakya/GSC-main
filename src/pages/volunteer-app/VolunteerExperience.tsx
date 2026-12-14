@@ -1,3 +1,4 @@
+import { API_BASE_URL, DEV_MODE } from '../../config/runtime';
 import { useEffect, useMemo, useState } from 'react';
 import {
   getVolunteerProfile,
@@ -15,9 +16,7 @@ import styles from './VolunteerExperience.module.css';
 
 type Tab = 'today' | 'missions' | 'chat' | 'rewards' | 'inventory';
 
-const DEMO_VOLUNTEER_ID = 'dev-user-001';
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api';
-const DEV_MODE = import.meta.env.DEV && import.meta.env.VITE_DEV_AUTH_BYPASS !== 'false';
+
 const DEV_TOKEN = 'dev-mock-token-for-prototype';
 
 type CompletionState = {
@@ -37,6 +36,8 @@ async function getDispatchToken(): Promise<string | null> {
 }
 
 export function VolunteerExperience() {
+  const volunteerId = DEV_MODE ? 'dev-user-001' : auth.currentUser!.uid;
+  const [unavailable, setUnavailable] = useState(false);
   const [tab, setTab] = useState<Tab>('today');
   const [profile, setProfile] = useState<any>(null);
   const [tasks, setTasks] = useState<any[]>([]);
@@ -66,11 +67,12 @@ export function VolunteerExperience() {
   async function loadAll() {
     setLoading(true);
     const [profileRes, tasksRes, gamRes] = await Promise.all([
-      getVolunteerProfile(DEMO_VOLUNTEER_ID),
-      getVolunteerTasks(DEMO_VOLUNTEER_ID),
-      getVolunteerGamification(DEMO_VOLUNTEER_ID),
+      getVolunteerProfile(volunteerId),
+      getVolunteerTasks(volunteerId),
+      getVolunteerGamification(volunteerId),
     ]);
 
+    setUnavailable(!profileRes.success || !tasksRes.success || !gamRes.success);
     if (profileRes.success) setProfile(profileRes.data);
     if (tasksRes.success) {
       const nextTasks = tasksRes.data?.tasks || [];
@@ -89,7 +91,7 @@ export function VolunteerExperience() {
   }
 
   async function onAcceptTask(taskId: string) {
-    await acceptVolunteerTask(taskId, DEMO_VOLUNTEER_ID);
+    await acceptVolunteerTask(taskId, volunteerId);
     void loadAll();
   }
 
@@ -165,7 +167,7 @@ export function VolunteerExperience() {
         body: JSON.stringify({
           taskId,
           needReportId: reportId,
-          volunteerId: DEMO_VOLUNTEER_ID,
+          volunteerId: volunteerId,
           reporterId,
           needCategory: task.category,
           photoUrl: taskCompletion.photoUrl,
@@ -272,6 +274,7 @@ export function VolunteerExperience() {
       <section className={styles.hero}>
         <div className={styles.heroContent}>
           <div className={styles.eyebrow}>Volunteer Mission</div>
+          {unavailable && <p role="alert">Some volunteer data is unavailable. <button onClick={() => void loadAll()}>Retry</button></p>}
           <h1 className={styles.heroTitle}>
             {profile ? `Welcome back, ${profile.name}` : 'Volunteer Workspace'}
           </h1>
@@ -401,7 +404,7 @@ export function VolunteerExperience() {
                      </div>
                    </div>
                 ))}
-                {tasks.length === 0 ? <p className={styles.notice}>No missions available right now.</p> : null}
+                {!unavailable && tasks.length === 0 ? <p className={styles.notice}>No missions available right now.</p> : null}
               </div>
             </section>
           )}
@@ -473,7 +476,7 @@ export function VolunteerExperience() {
               <div className={styles.panelHeader}>
                 <AppIcon name="shield" size={15} /> Inventory + supplies
               </div>
-              <InventoryTab volunteerId={DEMO_VOLUNTEER_ID} />
+              <InventoryTab volunteerId={volunteerId} />
             </section>
           )}
         </main>
