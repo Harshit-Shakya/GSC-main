@@ -68,13 +68,14 @@ async function persistUpload(req: Request, fileName: string, file: Express.Multe
       },
     });
 
-    await blob.makePublic();
+    const [signedUrl] = await blob.getSignedUrl({ action: 'read', expires: Date.now() + 3600000, version: 'v4' });
 
     return {
-      publicUrl: `https://storage.googleapis.com/${bucket.name}/${fileName}`,
+      publicUrl: signedUrl,
       storageMode: 'cloud',
     };
   } catch (error) {
+    if (process.env.VERCEL) throw createError('Cloud storage is unavailable', 503, 'STORAGE_UNAVAILABLE');
     const uploadsRoot = path.join(process.cwd(), 'uploads');
     const localPath = path.join(uploadsRoot, ...fileName.split('/'));
 
