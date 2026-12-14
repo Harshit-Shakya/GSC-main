@@ -1,9 +1,11 @@
+import { PhoneLogin } from './components/PhoneLogin';
+import { DEV_MODE } from './config/runtime';
 import { Suspense, lazy } from 'react';
 import { Navigate, Routes, Route, Outlet, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { ReactLenis } from 'lenis/react';
 import { ThemeProvider } from './context/ThemeContext';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { DemoRoleProvider, useDemoRole } from './context/DemoRoleContext';
 import { canRoleAccessPath, roleDefaultPaths } from './config/appNavigation';
 import { SectionSkeleton, SectionNavigator, CustomCursor } from './components/shared';
@@ -85,6 +87,9 @@ function RoleAccessGate({ children }: { children: JSX.Element }) {
   const location = useLocation();
   const { role } = useDemoRole();
 
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <p role="status">Checking your session…</p>;
+  if (!isAuthenticated) return <Navigate to="/role-access" replace />;
   if (!canRoleAccessPath(role, location.pathname)) {
     return <Navigate to={roleDefaultPaths[role]} replace />;
   }
@@ -128,7 +133,7 @@ function AppChrome() {
           </Route>
 
           <Route element={<StandaloneLayout />}>
-            <Route path="/role-access" element={<RoleAccessPage />} />
+            <Route path="/role-access" element={DEV_MODE ? <RoleAccessPage /> : <PhoneLogin />} />
           </Route>
 
           <Route element={<InternalLayout />}>
