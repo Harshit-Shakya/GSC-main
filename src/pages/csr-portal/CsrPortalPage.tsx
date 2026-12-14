@@ -78,18 +78,18 @@ export function CsrPortalPage() {
     setLoading(false);
   }
 
-  const displayVolunteerPool = volunteerPool.length > 0 ? volunteerPool : fallbackVolunteerPool;
-  const displayChallenges = teamChallenges.length > 0 ? teamChallenges : fallbackChallenges;
-  const displayLeaderboard = leaderboard.length > 0 ? leaderboard : fallbackLeaderboard;
-  const displayCertificates = certificates.length > 0 ? certificates : fallbackCertificates;
+  const displayVolunteerPool = volunteerPool.length > 0 ? volunteerPool : import.meta.env.DEV ? fallbackVolunteerPool : [];
+  const displayChallenges = teamChallenges.length > 0 ? teamChallenges : import.meta.env.DEV ? fallbackChallenges : [];
+  const displayLeaderboard = leaderboard.length > 0 ? leaderboard : import.meta.env.DEV ? fallbackLeaderboard : [];
+  const displayCertificates = certificates.length > 0 ? certificates : import.meta.env.DEV ? fallbackCertificates : [];
 
   const complianceSummary = useMemo(
     () => ({
-      brsrStatus: compliance?.brsrStatus || 'generated',
-      reportsFiled: compliance?.reportsFiled || 4,
-      auditScore: compliance?.auditScore || '92 / 100',
-      sdgFocus: compliance?.sdgFocus || ['SDG 3', 'SDG 4', 'SDG 6'],
-      evidenceReady: compliance?.evidenceReady ?? true,
+      brsrStatus: compliance?.brsrStatus || 'unavailable',
+      reportsFiled: compliance?.reportsFiled ?? '—',
+      auditScore: compliance?.auditScore ?? '—',
+      sdgFocus: compliance?.sdgFocus || [],
+      evidenceReady: compliance?.evidenceReady ?? false,
     }),
     [compliance]
   );
@@ -108,12 +108,13 @@ export function CsrPortalPage() {
       <section className={styles.hero}> 
         <div className={styles.heroContent}>
           <div className={styles.eyebrow}>CSR Enterprise</div>
+          {!loading && (!dashboard || !compliance) && <p role="alert">Incomplete data. Verify the company and service connection before using these figures.</p>}
           <h1 className={styles.heroTitle}>
             Corporate volunteering, compliance,<br />
             and NGO due diligence in one portal.
           </h1>
           <p className={styles.heroSub}>
-            Pricing tier: {pricing?.currentTier?.name || 'Enterprise'} - {dashboard?.impactAnalytics?.volunteerHours || 54} volunteer hours to date.
+            Pricing tier: {pricing?.currentTier?.name || 'unavailable'} - {dashboard?.impactAnalytics?.volunteerHours ?? '—'} volunteer hours to date.
           </p>
         </div>
 
@@ -197,7 +198,7 @@ export function CsrPortalPage() {
         <article className={`${styles.panel} ${styles.span4}`}>
           <div className={styles.panelHeader}><AppIcon name="network" size={15} /> NGO vetting</div>
           <div className={styles.panelBody}>
-            {fallbackVetting.map((item) => (
+            {(import.meta.env.DEV ? fallbackVetting : []).map((item) => (
               <div key={item.title} className={styles.itemCard}>
                 <strong>{item.title}</strong>
                 <p>{item.note}</p>
