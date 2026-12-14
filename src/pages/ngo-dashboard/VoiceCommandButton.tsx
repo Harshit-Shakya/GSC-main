@@ -1,9 +1,8 @@
+import { API_BASE_URL, DEV_MODE } from '../../config/runtime';
 import { useEffect, useMemo, useState } from 'react';
 import { auth } from '../../config/firebase';
 import { AppIcon } from '../../components/shared';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api';
-const DEV_MODE = import.meta.env.DEV && import.meta.env.VITE_DEV_AUTH_BYPASS !== 'false';
 const DEV_TOKEN = 'dev-mock-token-for-prototype';
 
 type FunctionDeclaration = {

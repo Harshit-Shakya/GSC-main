@@ -1,3 +1,4 @@
+import { API_BASE_URL, DEV_MODE } from '../../config/runtime';
 import { useEffect, useMemo, useState } from 'react';
 import { getDashboardOverview, getReport } from '../../services/api';
 import { auth } from '../../config/firebase';
@@ -16,8 +17,6 @@ type UrgencyBreakdown = {
   timeReason: string;
 };
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api';
-const DEV_MODE = import.meta.env.DEV && import.meta.env.VITE_DEV_AUTH_BYPASS !== 'false';
 const DEV_TOKEN = 'dev-mock-token-for-prototype';
 
 async function getDispatchToken(): Promise<string | null> {
@@ -326,8 +325,7 @@ export function NgoDashboard() {
         </div>
         <div className={styles.heroActions}>
           <div className={styles.liveCard}>
-            <span className={styles.liveDot} />
-            Synced {data ? niceDate(data.generatedAt) : 'just now'}
+            {loading ? 'Syncing…' : error ? 'Sync failed' : data ? 'Synced ' + niceDate(data.generatedAt) : 'Awaiting data'}
           </div>
           <button className={styles.btnPrimary} type="button" onClick={() => void loadDashboard()}>
             Refresh
@@ -339,19 +337,19 @@ export function NgoDashboard() {
       <section className={styles.metricStrip}>
         <article className={styles.metricCard}>
           <span>Active deployments</span>
-          <strong>{data?.liveOperations.activeCount ?? 0}</strong>
+          <strong>{error || loading ? '—' : data?.liveOperations.activeCount ?? '—'}</strong>
         </article>
         <article className={styles.metricCard}>
           <span>Stalled attention</span>
-          <strong>{data?.liveOperations.stalledCount ?? 0}</strong>
+          <strong>{error || loading ? '—' : data?.liveOperations.stalledCount ?? '—'}</strong>
         </article>
         <article className={styles.metricCard}>
           <span>Volunteer base</span>
-          <strong>{data?.volunteerHealth.totalVolunteers ?? 0}</strong>
+          <strong>{error || loading ? '—' : data?.volunteerHealth.totalVolunteers ?? '—'}</strong>
         </article>
         <article className={styles.metricCard}>
           <span>Beneficiaries</span>
-          <strong>{data?.impactAnalytics.beneficiariesServed ?? 0}</strong>
+          <strong>{error || loading ? '—' : data?.impactAnalytics.beneficiariesServed ?? '—'}</strong>
         </article>
       </section>
 
