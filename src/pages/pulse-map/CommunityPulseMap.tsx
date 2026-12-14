@@ -6,7 +6,7 @@ import { AppIcon } from '../../components/shared';
 import { getReports } from '../../services/api';
 import styles from './CommunityPulseMap.module.css';
 
-const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_ENABLE_GOOGLE_MAPS === 'true' ? import.meta.env.VITE_GOOGLE_MAPS_API_KEY : '';
 const GOOGLE_MAPS_MAP_ID = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID';
 const GOOGLE_MAPS_CALLBACK_NAME = 'sevaSetuPulseMapReady';
 const GOOGLE_MAPS_SCRIPT_SRC = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=marker&callback=${GOOGLE_MAPS_CALLBACK_NAME}&loading=async`;
@@ -824,7 +824,6 @@ export function CommunityPulseMap() {
 
   useEffect(() => {
     if (!GOOGLE_MAPS_API_KEY) {
-      setError('Google Maps key missing. Live cartography needs a browser key to render the field layers.');
       return;
     }
 
@@ -1234,7 +1233,14 @@ export function CommunityPulseMap() {
           </div>
 
           <div className={styles.mapWrap}>
-            <div ref={mapRef} className={styles.mapCanvas} />
+            {GOOGLE_MAPS_API_KEY ? <div ref={mapRef} className={styles.mapCanvas} /> :
+              <div className={styles.mapCanvas} style={{position:'relative', backgroundColor:'#f2efe5',color:'#304e4a',backgroundImage:'linear-gradient(#283f3512 1px, transparent 1px),linear-gradient(90deg,#283f3512 1px,transparent 1px)',backgroundSize:'10% 10%'}} aria-label="Delhi NCR coordinate grid">
+                <strong style={{position:'absolute',top:16,left:16}}>Delhi NCR · North ↑</strong>
+                {showVolunteerLayer && availableVolunteers.map(v=><span key={v.id} title={v.name || 'Volunteer'} style={{position:'absolute',width:10,height:10,borderRadius:'50%',background:'#2865bf',left:((v.location!.longitude!-76.7)/1.05*100)+'%',top:((29.15-v.location!.latitude!)/.9*100)+'%'}} />)}
+                {filteredNeeds.map(r=><button type="button" key={r.id} title={formatCategory(r.category)+' · '+r.location?.district} aria-label={'Select '+formatCategory(r.category)+' in '+r.location?.district}
+                  onClick={()=>setSelectedNeedId(r.id)} style={{cursor:'pointer',position:'absolute',transform:'translate(-50%,-50%)',width:21,height:21,borderRadius:'50%',background:'#c34427',color:'white',border:selectedNeed?.id===r.id?'3px solid #193d38':'1px solid white',left:((r.location!.longitude!-76.7)/1.05*100)+'%',top:((29.15-r.location!.latitude!)/.9*100)+'%'}}>{r.report_count || 1}</button>)}
+                <small style={{position:'absolute',bottom:16,left:16}}>Coordinate view · Red cases · Blue volunteers · No street basemap</small>
+              </div>}
 
             <div
               style={{
@@ -1264,19 +1270,17 @@ export function CommunityPulseMap() {
                 <span className={styles.filterSwatch} style={{ background: 'rgba(212,98,42,0.35)' }} />
                 Predicted needs
               </button>
-              <button type="button" className={styles.filterChip} onClick={() => setShowVulnerabilityLayer((current) => !current)}>
+              <button type="button" className={styles.filterChip} disabled={!GOOGLE_MAPS_API_KEY} onClick={() => setShowVulnerabilityLayer((current) => !current)}>
                 <span className={styles.filterSwatch} style={{ background: showVulnerabilityLayer ? '#D44425' : 'var(--surface-3)' }} />
                 Vulnerability overlay
               </button>
-              <button type="button" className={styles.filterChip} onClick={() => setShowWeatherLayer((current) => !current)}>
+              <button type="button" className={styles.filterChip} disabled={!GOOGLE_MAPS_API_KEY} onClick={() => setShowWeatherLayer((current) => !current)}>
                 <span className={styles.filterSwatch} style={{ background: showWeatherLayer ? '#D4921A' : 'var(--surface-3)' }} />
                 Weather risk
               </button>
             </div>
 
-            {!GOOGLE_MAPS_API_KEY ? (
-              <div className={styles.mapOverlayMessage}>Map key unavailable. Live reads can continue, but the map canvas cannot render.</div>
-            ) : null}
+
             {error ? <div className={styles.mapOverlayMessage}>{error}</div> : null}
           </div>
 
