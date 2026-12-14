@@ -44,11 +44,9 @@ export function Footer() {
   ];
 
   const companyLinks = [
-    { label: 'About the Team', href: '#about' },
     { label: 'Google Solution Challenge', href: 'https://developers.google.com/community/gdsc-solution-challenge', external: true },
     { label: 'Contact Us', href: 'mailto:hello@sevasetu.app' },
-    { label: 'Press Kit', href: '#press' },
-    { label: 'Privacy Policy', href: '#privacy' }
+    { label: 'Privacy enquiries', href: 'mailto:hello@sevasetu.app?subject=Privacy' }
   ];
 
   return (
@@ -114,7 +112,7 @@ export function Footer() {
             </a>
 
             <p className={styles.tagline}>
-              Connecting India\u2019s 3.3 million NGOs to communities in need. AI-powered. Free forever for NGOs.
+              Connecting India’s 3.3 million NGOs to communities in need. AI-powered. Free forever for NGOs.
             </p>
 
             <div className={styles.socialLinks}>
@@ -273,7 +271,7 @@ export function Footer() {
         </p>
 
         <p className={styles.madeWith}>
-          Made with care for India\u2019s social sector.
+          Made with care for India’s social sector.
         </p>
 
         <div className={styles.googleBadge} aria-label="Powered by Google Cloud">
