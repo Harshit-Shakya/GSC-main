@@ -35,8 +35,7 @@ export function LocationPresetPicker({
   const trimmedQuery = query.trim();
   const suggestions = useMemo(() => searchDelhiLocations(query, 6), [query]);
   const hasSearch = trimmedQuery.length >= 2;
-  const canUseTypedAddress = trimmedQuery.length >= 4 && Boolean(onSelectTypedLocation);
-  const showSuggestions = isSearchFocused && (hasSearch || canUseTypedAddress);
+  const showSuggestions = isSearchFocused && hasSearch;
 
   const isPreset = (locationId: string) => DELHI_LOCATION_PRESETS.some((preset) => preset.id === locationId);
 
@@ -52,22 +51,7 @@ export function LocationPresetPicker({
     void onSelectTypedLocation?.(suggestion.location, suggestion.label);
   };
 
-  const useTypedAddress = () => {
-    if (!canUseTypedAddress) return;
-    const address = /delhi/i.test(trimmedQuery) ? trimmedQuery : `${trimmedQuery}, Delhi`;
-    setIsSearchFocused(false);
-    void onSelectTypedLocation?.(
-      {
-        latitude: 28.6139,
-        longitude: 77.209,
-        address,
-        district: 'Delhi',
-        state: 'Delhi',
-        accuracy: 5000,
-      },
-      trimmedQuery
-    );
-  };
+
 
   return (
     <div className={styles.wrapper}>
@@ -91,9 +75,9 @@ export function LocationPresetPicker({
             onFocus={() => setIsSearchFocused(true)}
             onBlur={() => window.setTimeout(() => setIsSearchFocused(false), 140)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && suggestions[0]) {
+              if (event.key === 'Enter') {
                 event.preventDefault();
-                selectSuggestion(suggestions[0]);
+                if (suggestions[0]) selectSuggestion(suggestions[0]);
               }
             }}
             placeholder="Search Okhla, AIIMS, Shahdara..."
@@ -128,17 +112,7 @@ export function LocationPresetPicker({
               <div className={styles.noSuggestions}>No saved Delhi match yet.</div>
             )}
 
-            {canUseTypedAddress ? (
-              <button
-                type="button"
-                className={styles.useTypedButton}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={useTypedAddress}
-              >
-                <AppIcon name="route" size={15} />
-                Use typed address: <strong>{trimmedQuery}</strong>
-              </button>
-            ) : null}
+
           </div>
         ) : null}
       </div>
@@ -168,7 +142,7 @@ export function LocationPresetPicker({
       </div>
 
       <p className={styles.hint}>
-        Search uses demo-safe Delhi coordinates. Typed addresses without a saved match are pinned near central Delhi for review.
+        Select a listed Delhi location or use GPS. Typing does not change your selected location.
       </p>
     </div>
   );
