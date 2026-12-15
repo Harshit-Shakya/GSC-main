@@ -1,3 +1,4 @@
+import { DELHI_LOCATION_PRESETS } from '../../data/delhiLocationPresets';
 import { useEffect, useMemo, useState } from 'react';
 import {
   getPanchayatOverview,
@@ -28,12 +29,16 @@ const fallbackSchemeGap = {
 };
 
 export function PanchayatInterface() {
+  const [pending, setPending] = useState(true);
   const [overview, setOverview] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
   const [monthlyReport, setMonthlyReport] = useState<any>(null);
   const [gatiShakti, setGatiShakti] = useState<any>(null);
   const [schemeGap, setSchemeGap] = useState<any>(null);
 
+  const [placeId, setPlaceId] = useState('');
+  const place = DELHI_LOCATION_PRESETS.find(item => item.id === placeId);
+  const [priority, setPriority] = useState('medium');
   const [flagDesc, setFlagDesc] = useState('');
   const [flagCat, setFlagCat] = useState('water_sanitation');
   const [flagResult, setFlagResult] = useState<any>(null);
@@ -46,10 +51,11 @@ export function PanchayatInterface() {
     const [ovRes, histRes, mrRes, gsRes] = await Promise.all([
       getPanchayatOverview('panchayat_001'),
       getPanchayatHistory('panchayat_001'),
-      getPanchayatMonthlyReport('panchayat_001', '2025-03'),
+      getPanchayatMonthlyReport('panchayat_001', new Date().toISOString().slice(0,7)),
       getPanchayatPmGatiShaktiOverlay('panchayat_001'),
     ]);
 
+    setPending(false);
     if (ovRes.success) setOverview(ovRes.data);
     if (histRes.success) setHistory(histRes.data?.events || []);
     if (mrRes.success) setMonthlyReport(mrRes.data);
@@ -57,26 +63,27 @@ export function PanchayatInterface() {
   }
 
   async function onFlag() {
-    if (!flagDesc.trim()) return;
+    if (!flagDesc.trim() || !place) return;
     const res = await flagPanchayatNeed({
       panchayatId: 'panchayat_001',
       description: flagDesc,
       category: flagCat,
-      urgency: 'high',
-      location: { latitude: 28.6, longitude: 77.2, district: 'Delhi', state: 'Delhi' },
+      urgency: priority,
+      location: place.location,
     });
     setFlagResult(res.data || res.error);
-    setFlagDesc('');
+    if (res.success) setFlagDesc('');
   }
 
   async function onFindSchemeGap() {
     const res = await runPanchayatSchemeGapFinder({ panchayatId: 'panchayat_001', needsSummary: 'current needs', enrolledSchemes: [] });
-    setSchemeGap(res.data);
+    setSchemeGap(res.success && res.data ? res.data : { summary: 'Analysis unavailable. Please retry.' });
   }
 
   const displayOverview = useMemo(() => {
-    const empty = !overview || ((overview.totalNeeds || 0) === 0 && (overview.resolved || 0) === 0 && (!overview.coverageNgos || overview.coverageNgos.length === 0));
+    const empty = !overview || import.meta.env.DEV && ((overview.totalNeeds || 0) === 0 && (overview.resolved || 0) === 0 && (!overview.coverageNgos || overview.coverageNgos.length === 0));
     if (!empty) return overview;
+    if (import.meta.env.PROD) return { totalNeeds: '—', resolved: '—', coverageNgos: [] };
     return {
       totalNeeds: 9,
       resolved: 4,
@@ -87,7 +94,7 @@ export function PanchayatInterface() {
   }, [overview]);
 
   const displayHistory = useMemo(() => {
-    if (history.length > 0) return history;
+    if (import.meta.env.PROD || history.length > 0) return history;
     if (flagResult?.reportId) {
       return [
         {
@@ -101,7 +108,7 @@ export function PanchayatInterface() {
     return fallbackRecurringHistory;
   }, [flagResult?.reportId, history]);
 
-  const displaySchemeGap = schemeGap || fallbackSchemeGap;
+  const displaySchemeGap = schemeGap || (import.meta.env.DEV ? fallbackSchemeGap : {summary:'Run scheme analysis to retrieve an action plan.'});
 
   return (
     <div className={styles.page}>
@@ -130,8 +137,10 @@ export function PanchayatInterface() {
               <option value="women_child">Women and child</option>
               <option value="education">Education</option>
             </select>
+            <label>Confirm area (approximate coordinates)<select className={styles.select} value={placeId} onChange={e => setPlaceId(e.target.value)}><option value="">Select an area</option>{DELHI_LOCATION_PRESETS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+            <label>Priority<select className={styles.select} value={priority} onChange={e => setPriority(e.target.value)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
             <textarea className={styles.textarea} placeholder="Describe the need..." value={flagDesc} onChange={(e) => setFlagDesc(e.target.value)} />
-            <button className={styles.btnPrimary} type="button" onClick={() => void onFlag()}>
+            <button className={styles.btnPrimary} type="button" disabled={!place || !flagDesc.trim()} onClick={() => void onFlag()}>
               <AppIcon name="check" size={14} /> Submit flag
             </button>
             {flagResult ? (
@@ -154,7 +163,7 @@ export function PanchayatInterface() {
 
             <div className={styles.storyBlock}>
               <strong>Most recurring pressure</strong>
-              <p>{String(displayOverview.topRecurringCategory || 'water_sanitation').replace(/_/g, ' ')} remains the dominant civic signal across village records and scheme analysis.</p>
+              {displayOverview.topRecurringCategory && <p>{String(displayOverview.topRecurringCategory || 'water_sanitation').replace(/_/g, ' ')} remains the dominant civic signal across village records and scheme analysis.</p>}
             </div>
 
             {(displayOverview.coverageNgos || []).slice(0, 3).map((ngo: any) => (
@@ -205,7 +214,7 @@ export function PanchayatInterface() {
                 <strong>{monthlyReport.month || 'Report'}</strong>
                 <p>{monthlyReport.summary || (Array.isArray(monthlyReport.highlights) ? monthlyReport.highlights.join(' · ') : 'No monthly summary available.')}</p>
               </div>
-            ) : <p className={styles.notice}>Loading report...</p>}
+            ) : <p className={styles.notice}>{pending ? 'Loading report…' : 'Monthly report unavailable'}</p>}
           </div>
         </article>
 
@@ -217,7 +226,7 @@ export function PanchayatInterface() {
                 <strong>Gati Shakti</strong>
                 <p>{gatiShakti.summary || (Array.isArray(gatiShakti.projects) ? gatiShakti.projects.map((item: any) => item.note || item.assetType).join(' · ') : 'Infrastructure overlay loaded.')}</p>
               </div>
-            ) : <p className={styles.notice}>Loading Gati Shakti data...</p>}
+            ) : <p className={styles.notice}>{pending ? 'Loading infrastructure…' : 'Infrastructure data unavailable'}</p>}
           </div>
         </article>
       </section>

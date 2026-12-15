@@ -1,3 +1,4 @@
+import { useAuth } from './AuthContext';
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import type { DemoRole } from '../config/appNavigation';
 
@@ -29,7 +30,11 @@ function readStoredRole(): DemoRole {
 }
 
 export function DemoRoleProvider({ children }: { children: ReactNode }) {
-  const [role, setRoleState] = useState<DemoRole>(() => readStoredRole());
+  const [preview, setRoleState] = useState<DemoRole>(() => readStoredRole());
+
+  const { user, isDevMode } = useAuth();
+  const role: DemoRole = isDevMode ? preview : user?.role === 'volunteer' ? 'volunteer'
+    : ['ngo_staff', 'ngo_admin', 'admin'].includes(user?.role || '') ? 'ngo' : 'reporter';
 
   const setRole = (nextRole: DemoRole) => {
     setRoleState(nextRole);
@@ -40,7 +45,7 @@ export function DemoRoleProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (!isDevMode || typeof window === 'undefined') return;
 
     if (role === 'all') {
       window.localStorage.removeItem(ROLE_STORAGE_KEY);
@@ -48,7 +53,7 @@ export function DemoRoleProvider({ children }: { children: ReactNode }) {
     }
 
     window.localStorage.setItem(ROLE_STORAGE_KEY, role);
-  }, [role]);
+  }, [role, isDevMode]);
 
   const value = useMemo<DemoRoleContextType>(
     () => ({
@@ -56,9 +61,9 @@ export function DemoRoleProvider({ children }: { children: ReactNode }) {
       setRole,
       clearRole,
       roleLabel: roleLabels[role],
-      isRolePreview: role !== 'all',
+      isRolePreview: isDevMode && role !== 'all',
     }),
-    [role]
+    [role, isDevMode]
   );
 
   return <DemoRoleContext.Provider value={value}>{children}</DemoRoleContext.Provider>;

@@ -1,3 +1,4 @@
+import { API_BASE_URL, DEV_MODE } from '../config/runtime';
 /**
  * Authentication Context
  * PRD: Firebase Phone OTP Authentication
@@ -17,10 +18,6 @@ import {
 } from 'firebase/auth';
 import { auth } from '../config/firebase';
 
-// Prototype auth bypass can be enabled explicitly for hosted demos.
-const DEV_MODE =
-  import.meta.env.VITE_DEV_AUTH_BYPASS === 'true' ||
-  (import.meta.env.DEV && import.meta.env.VITE_DEV_AUTH_BYPASS !== 'false');
 
 // Mock user for dev mode
 const DEV_USER: User = {
@@ -95,14 +92,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    if (!auth?.app) {
+      setError('Sign-in is unavailable. Check the Firebase configuration.');
+      setLoading(false);
+      return;
+    }
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       setFirebaseUser(fbUser);
+      setUser(null);
+      setError(null);
       
       if (fbUser) {
         // Fetch user profile from backend
         try {
           const token = await fbUser.getIdToken();
-          const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/verify`, {
+          const response = await fetch(`${API_BASE_URL}/auth/verify`, {
             method: 'POST',
             headers: {
               'Authorization': `Bearer ${token}`,
@@ -111,11 +115,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           });
           
           if (response.ok) {
-            const data = await response.json();
-            setUser(data.data.user);
+            if (!response.headers.get('content-type')?.includes('application/json')) {
+      return { success: false, error: { code: 'INVALID_RESPONSE', message: 'API unavailable (HTTP ' + response.status + '). Check API routing.' } };
+    }
+    const data = await response.json();
+            if (auth.currentUser?.uid === fbUser.uid) setUser(data.data.user);
+          } else {
+            setError("Profile verification failed. Please retry.");
           }
         } catch (err) {
-          console.error('Failed to fetch user profile:', err);
+          setError('Cannot reach the profile service. Please retry.');
         }
       } else {
         setUser(null);
@@ -157,6 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err: any) {
       console.error('Send OTP error:', err);
       setError(err.message || 'Failed to send OTP');
+      recaptchaVerifier?.clear();
       // Reset recaptcha on error
       recaptchaVerifier = null;
     } finally {

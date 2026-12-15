@@ -82,11 +82,14 @@ export function SevaAgentDashboard() {
     }
   }, [selectedTask?.id]);
 
+  const [queueFailed, setQueueFailed] = useState(false);
   async function fetchTasks() {
     setLoading(true);
     try {
+      setQueueFailed(false);
       const response = await getDispatchTasks();
       if (!response.success || !response.data) {
+        setQueueFailed(true);
         setTasks([]);
         return;
       }
@@ -95,6 +98,7 @@ export function SevaAgentDashboard() {
       setTasks(list);
       if (list[0]) setSelectedTaskId((current) => current || list[0].id);
     } catch {
+      setQueueFailed(true);
       setTasks([]);
     } finally {
       setLoading(false);
@@ -207,7 +211,7 @@ export function SevaAgentDashboard() {
                 </button>
               );
             })}
-            {tasks.length === 0 && !loading ? <p className={styles.notice}>No dispatch tasks yet.</p> : null}
+            {queueFailed ? <p role="alert">Queue unavailable. Select Refresh to retry.</p> : tasks.length === 0 && !loading ? <p className={styles.notice}>No dispatch tasks yet.</p> : null}
           </div>
         </div>
 

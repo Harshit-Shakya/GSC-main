@@ -1,8 +1,7 @@
+import { API_BASE_URL, DEV_MODE } from '../../config/runtime';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { auth } from '../../config/firebase';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api';
-const DEV_MODE = import.meta.env.DEV && import.meta.env.VITE_DEV_AUTH_BYPASS !== 'false';
 const DEV_TOKEN = 'dev-mock-token-for-prototype';
 
 const LOW_STOCK_THRESHOLDS: Record<string, number> = {
@@ -104,7 +103,7 @@ export function InventoryTab({ volunteerId }: { volunteerId: string }) {
         setSelectedCategory((current) => current || firstCategory);
       }
     } catch (loadError: any) {
-      setError(loadError.message || 'Failed to load inventory');
+      setError('Inventory unavailable. Reopen this tab to retry.');
     } finally {
       setLoading(false);
     }
@@ -148,7 +147,7 @@ export function InventoryTab({ volunteerId }: { volunteerId: string }) {
         <div className="internal-panel-header">My current supplies</div>
         <div className="internal-panel-body" style={{ display: 'grid', gap: '0.75rem' }}>
           {loading ? <p style={{ fontSize: '0.82rem', color: 'var(--text-subtle)' }}>Loading inventory...</p> : null}
-          {!loading && items.length === 0 ? (
+          {!error && !loading && items.length === 0 ? (
             <p style={{ fontSize: '0.82rem', color: 'var(--text-subtle)' }}>
               No supplies logged yet. Add what you can carry so matching can route the right missions.
             </p>

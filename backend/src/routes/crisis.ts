@@ -1,5 +1,6 @@
+import { UserRole } from '../models/User';
 import { Router, Request, Response, NextFunction } from 'express';
-import { verifyToken } from './auth';
+import { verifyToken, requireRoles } from './auth';
 import { createError } from '../middleware/errorHandler';
 import { aiLimiter } from '../middleware/rateLimit';
 import {
@@ -12,7 +13,7 @@ import {
 
 const crisisRouter = Router();
 
-crisisRouter.post('/evaluate', verifyToken, async (req: Request, res: Response, next: NextFunction) => {
+crisisRouter.post('/evaluate', verifyToken, requireRoles(UserRole.NGO_ADMIN, UserRole.NGO_STAFF, UserRole.ADMIN), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { zoneId, imdAlert } = req.body as { zoneId?: string; imdAlert?: boolean };
     if (!zoneId) {
@@ -26,7 +27,7 @@ crisisRouter.post('/evaluate', verifyToken, async (req: Request, res: Response, 
   }
 });
 
-crisisRouter.post('/activate', verifyToken, aiLimiter, async (req: Request, res: Response, next: NextFunction) => {
+crisisRouter.post('/activate', verifyToken, requireRoles(UserRole.NGO_ADMIN, UserRole.NGO_STAFF, UserRole.ADMIN), aiLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { zoneId, reason, evidenceSummary } = req.body as {
       zoneId?: string;
@@ -45,7 +46,7 @@ crisisRouter.post('/activate', verifyToken, aiLimiter, async (req: Request, res:
   }
 });
 
-crisisRouter.post('/resolve', verifyToken, async (req: Request, res: Response, next: NextFunction) => {
+crisisRouter.post('/resolve', verifyToken, requireRoles(UserRole.NGO_ADMIN, UserRole.NGO_STAFF, UserRole.ADMIN), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { crisisId } = req.body as { crisisId?: string };
     const { uid } = (req as any).user;
@@ -61,7 +62,7 @@ crisisRouter.post('/resolve', verifyToken, async (req: Request, res: Response, n
   }
 });
 
-crisisRouter.get('/dashboard/:zoneId', verifyToken, aiLimiter, async (req: Request, res: Response, next: NextFunction) => {
+crisisRouter.get('/dashboard/:zoneId', verifyToken, requireRoles(UserRole.NGO_ADMIN, UserRole.NGO_STAFF, UserRole.ADMIN), aiLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const data = await getCrisisDashboard(req.params.zoneId);
     res.json({ success: true, data });
@@ -70,7 +71,7 @@ crisisRouter.get('/dashboard/:zoneId', verifyToken, aiLimiter, async (req: Reque
   }
 });
 
-crisisRouter.post('/post-report', verifyToken, async (req: Request, res: Response, next: NextFunction) => {
+crisisRouter.post('/post-report', verifyToken, requireRoles(UserRole.NGO_ADMIN, UserRole.NGO_STAFF, UserRole.ADMIN), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { crisisId, zoneId } = req.body as { crisisId?: string; zoneId?: string };
     if (!crisisId || !zoneId) {

@@ -40,7 +40,7 @@ export function IntakePage() {
         <div className={styles.statusPanel}>
           <div className={styles.statusRow}>
             <span className={styles.statusDot} data-online={isOnline} />
-            <span>{isOnline ? 'Connected' : 'Offline mode'}</span>
+            <span>{isOnline ? 'Device online' : 'Offline mode'}</span>
           </div>
           {queueCount > 0 ? (
             <div className={styles.statusRow}>

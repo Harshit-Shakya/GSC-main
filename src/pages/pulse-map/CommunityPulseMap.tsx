@@ -6,7 +6,7 @@ import { AppIcon } from '../../components/shared';
 import { getReports } from '../../services/api';
 import styles from './CommunityPulseMap.module.css';
 
-const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_ENABLE_GOOGLE_MAPS === 'true' ? import.meta.env.VITE_GOOGLE_MAPS_API_KEY : '';
 const GOOGLE_MAPS_MAP_ID = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID';
 const GOOGLE_MAPS_CALLBACK_NAME = 'sevaSetuPulseMapReady';
 const GOOGLE_MAPS_SCRIPT_SRC = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=marker&callback=${GOOGLE_MAPS_CALLBACK_NAME}&loading=async`;
@@ -643,7 +643,7 @@ function createMapMarker(options: {
     });
 
     if (options.onClick) {
-      marker.addListener('click', options.onClick);
+      marker.addEventListener('gmp-click', options.onClick);
     }
 
     return marker;
@@ -695,13 +695,13 @@ export function CommunityPulseMap() {
   const volunteerMarkersRef = useRef<MapMarker[]>([]);
   const weatherCirclesRef = useRef<google.maps.Circle[]>([]);
   const dataLayerRef = useRef<google.maps.Data | null>(null);
-  const hasLiveNeedDataRef = useRef(false);
-  const hasLiveVolunteerDataRef = useRef(false);
 
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [needReports, setNeedReports] = useState<NeedReport[]>(DEMO_NEED_REPORTS);
-  const [volunteerPositions, setVolunteerPositions] = useState<VolunteerPosition[]>(DEMO_VOLUNTEER_POSITIONS);
+  const [needStatus, setNeedStatus] = useState('Connecting to reports…');
+  const [rosterStatus, setRosterStatus] = useState('Connecting to volunteers…');
+  const [needReports, setNeedReports] = useState<NeedReport[]>(import.meta.env.DEV ? DEMO_NEED_REPORTS : []);
+  const [volunteerPositions, setVolunteerPositions] = useState<VolunteerPosition[]>(import.meta.env.DEV ? DEMO_VOLUNTEER_POSITIONS : []);
   const [selectedNeedId, setSelectedNeedId] = useState('');
   const [useNeedApiFallback, setUseNeedApiFallback] = useState(false);
   const [filters, setFilters] = useState<Record<StatusFilterKey, boolean>>({
@@ -804,9 +804,8 @@ export function CommunityPulseMap() {
 
     if (!response.success) {
       console.warn('Pulse map backend need fallback failed:', response.error);
-      if (!hasLiveNeedDataRef.current) {
-        setNeedReports(DEMO_NEED_REPORTS);
-      }
+      setNeedStatus('Reports unavailable');
+      setNeedReports([]);
       return;
     }
 
@@ -819,17 +818,12 @@ export function CommunityPulseMap() {
           typeof report.location?.latitude === 'number' && typeof report.location?.longitude === 'number'
       );
 
-    if (nextReports.length > 0) {
-      hasLiveNeedDataRef.current = true;
-      setNeedReports(nextReports);
-    } else if (!hasLiveNeedDataRef.current) {
-      setNeedReports(DEMO_NEED_REPORTS);
-    }
+    setNeedStatus('Reports from API');
+    setNeedReports(nextReports);
   }, []);
 
   useEffect(() => {
     if (!GOOGLE_MAPS_API_KEY) {
-      setError('Google Maps key missing. Live cartography needs a browser key to render the field layers.');
       return;
     }
 
@@ -902,14 +896,9 @@ export function CommunityPulseMap() {
               typeof report.location?.latitude === 'number' && typeof report.location?.longitude === 'number'
           );
 
-        if (nextReports.length > 0) {
-          hasLiveNeedDataRef.current = true;
-          setUseNeedApiFallback(false);
-          setNeedReports(nextReports);
-          setError(null);
-        } else if (!hasLiveNeedDataRef.current) {
-          setNeedReports(DEMO_NEED_REPORTS);
-        }
+        setNeedStatus(snapshot.metadata.fromCache ? 'Cached reports' : 'Firestore reports');
+        setUseNeedApiFallback(false);
+        setNeedReports(nextReports);
       },
       (snapshotError) => {
         console.warn('Pulse map need listener unavailable; using backend API fallback:', snapshotError);
@@ -945,16 +934,13 @@ export function CommunityPulseMap() {
       volunteerQuery,
       (snapshot) => {
         const nextVolunteers = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as VolunteerPosition));
-        if (nextVolunteers.length > 0) {
-          hasLiveVolunteerDataRef.current = true;
-          setVolunteerPositions(nextVolunteers);
-        } else if (!hasLiveVolunteerDataRef.current) {
-          setVolunteerPositions(DEMO_VOLUNTEER_POSITIONS);
-        }
+        setRosterStatus(snapshot.metadata.fromCache ? 'Cached roster' : 'Firestore roster');
+        setVolunteerPositions(nextVolunteers);
       },
       (snapshotError) => {
-        console.warn('Pulse map volunteer listener unavailable; showing seeded responder positions:', snapshotError);
-        setVolunteerPositions(DEMO_VOLUNTEER_POSITIONS);
+        console.warn('Pulse map volunteer listener unavailable:', snapshotError);
+        setRosterStatus('Roster unavailable');
+        setVolunteerPositions([]);
       }
     );
 
@@ -1090,14 +1076,6 @@ export function CommunityPulseMap() {
       streetViewControl: false,
       gestureHandling: 'greedy',
       zoomControl: true,
-      styles: [
-        { featureType: 'administrative.country', stylers: [{ visibility: 'off' }] },
-        { featureType: 'administrative.province', stylers: [{ visibility: 'off' }] },
-        { featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] },
-        { featureType: 'transit.station', stylers: [{ visibility: 'off' }] },
-        { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#d7c2a6' }] },
-        { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#b2d9d0' }] },
-      ],
     });
 
     setError(null);
@@ -1113,6 +1091,7 @@ export function CommunityPulseMap() {
       <section className={styles.hero}>
         <div>
           <div className={styles.eyebrow}>Delhi Operations Atlas</div>
+          <p role="status">{needStatus} · {rosterStatus}</p>
           <h2>
             Live field pressure,
             <br />
@@ -1254,7 +1233,14 @@ export function CommunityPulseMap() {
           </div>
 
           <div className={styles.mapWrap}>
-            <div ref={mapRef} className={styles.mapCanvas} />
+            {GOOGLE_MAPS_API_KEY ? <div ref={mapRef} className={styles.mapCanvas} /> :
+              <div className={styles.mapCanvas} style={{position:'relative', backgroundColor:'#f2efe5',color:'#304e4a',backgroundImage:'linear-gradient(#283f3512 1px, transparent 1px),linear-gradient(90deg,#283f3512 1px,transparent 1px)',backgroundSize:'10% 10%'}} aria-label="Delhi NCR coordinate grid">
+                <strong style={{position:'absolute',top:16,left:16}}>Delhi NCR · North ↑</strong>
+                {showVolunteerLayer && availableVolunteers.map(v=><span key={v.id} title={v.name || 'Volunteer'} style={{position:'absolute',width:10,height:10,borderRadius:'50%',background:'#2865bf',left:((v.location!.longitude!-76.7)/1.05*100)+'%',top:((29.15-v.location!.latitude!)/.9*100)+'%'}} />)}
+                {filteredNeeds.map(r=><button type="button" key={r.id} title={formatCategory(r.category)+' · '+r.location?.district} aria-label={'Select '+formatCategory(r.category)+' in '+r.location?.district}
+                  onClick={()=>setSelectedNeedId(r.id)} style={{cursor:'pointer',position:'absolute',transform:'translate(-50%,-50%)',width:21,height:21,borderRadius:'50%',background:'#c34427',color:'white',border:selectedNeed?.id===r.id?'3px solid #193d38':'1px solid white',left:((r.location!.longitude!-76.7)/1.05*100)+'%',top:((29.15-r.location!.latitude!)/.9*100)+'%'}}>{r.report_count || 1}</button>)}
+                <small style={{position:'absolute',bottom:16,left:16}}>Coordinate view · Red cases · Blue volunteers · No street basemap</small>
+              </div>}
 
             <div
               style={{
@@ -1284,19 +1270,17 @@ export function CommunityPulseMap() {
                 <span className={styles.filterSwatch} style={{ background: 'rgba(212,98,42,0.35)' }} />
                 Predicted needs
               </button>
-              <button type="button" className={styles.filterChip} onClick={() => setShowVulnerabilityLayer((current) => !current)}>
+              <button type="button" className={styles.filterChip} disabled={!GOOGLE_MAPS_API_KEY} onClick={() => setShowVulnerabilityLayer((current) => !current)}>
                 <span className={styles.filterSwatch} style={{ background: showVulnerabilityLayer ? '#D44425' : 'var(--surface-3)' }} />
                 Vulnerability overlay
               </button>
-              <button type="button" className={styles.filterChip} onClick={() => setShowWeatherLayer((current) => !current)}>
+              <button type="button" className={styles.filterChip} disabled={!GOOGLE_MAPS_API_KEY} onClick={() => setShowWeatherLayer((current) => !current)}>
                 <span className={styles.filterSwatch} style={{ background: showWeatherLayer ? '#D4921A' : 'var(--surface-3)' }} />
                 Weather risk
               </button>
             </div>
 
-            {!GOOGLE_MAPS_API_KEY ? (
-              <div className={styles.mapOverlayMessage}>Map key unavailable. Live reads can continue, but the map canvas cannot render.</div>
-            ) : null}
+
             {error ? <div className={styles.mapOverlayMessage}>{error}</div> : null}
           </div>
 
@@ -1421,12 +1405,12 @@ export function CommunityPulseMap() {
                 <span>Total free volunteer dots visible on the map right now.</span>
               </article>
               <article className={styles.cueCard}>
-                <strong>{curatedVolunteers[0]?.location?.district || 'No district selected'}</strong>
-                <span>Best district match in the roster relative to the currently selected need.</span>
+                <strong>{selectedNeed ? curatedVolunteers[0]?.location?.district || 'No volunteer available' : 'Select a need'}</strong>
+                <span>District of the first suggested volunteer.</span>
               </article>
               <article className={styles.cueCard}>
-                <strong>{Math.round((curatedVolunteers[0]?.reliability || 0) * 100)}%</strong>
-                <span>Top visible responder reliability after duplicate volunteer profiles are collapsed.</span>
+                <strong>{selectedNeed && curatedVolunteers[0] ? Math.round(curatedVolunteers[0].reliability * 100) + '%' : '—'}</strong>
+                <span>Reliability of the first suggested volunteer.</span>
               </article>
             </div>
           </div>

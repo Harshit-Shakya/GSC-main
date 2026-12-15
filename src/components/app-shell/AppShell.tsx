@@ -1,3 +1,4 @@
+import { useAuth } from '../../context/AuthContext';
 import { useMemo, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -13,6 +14,7 @@ const groups = ['Command', 'Field', 'Intelligence', 'Partners'] as const;
 export function AppShell() {
   const location = useLocation();
   const { theme, toggle: toggleTheme } = useTheme();
+  const { signOut, isDevMode } = useAuth();
   const { role, roleLabel, isRolePreview, clearRole } = useDemoRole();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -107,10 +109,7 @@ export function AppShell() {
           </div>
 
           <div className={styles.topbarRight}>
-            <div className={styles.liveIndicator}>
-              <span className={styles.liveDot} />
-              <span>Live</span>
-            </div>
+            {isDevMode ? <span>Local preview</span> : <button type="button" className={styles.resetRoleButton} onClick={() => void signOut()}>Sign out</button>}
             <button
               type="button"
               className={styles.themeBtn}

@@ -27,7 +27,7 @@ export const appNavItems: AppNavItem[] = [
     group: 'Command',
     icon: 'map',
     accent: 'jade',
-    demoRoles: ['reporter', 'volunteer', 'ngo'],
+    demoRoles: ['ngo'],
   },
   {
     label: 'SEVA Agent',

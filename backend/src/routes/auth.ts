@@ -16,7 +16,7 @@ import { UserRole, UserRoleType } from '../models/User';
 export const authRouter = Router();
 
 // Prototype auth bypass can be enabled explicitly for hosted demos.
-const DEV_MODE = process.env.NODE_ENV === 'development' || process.env.PROTOTYPE_AUTH_BYPASS === 'true';
+const DEV_MODE = process.env.NODE_ENV === 'development' && process.env.PROTOTYPE_AUTH_BYPASS === 'true';
 const DEV_TOKEN = 'dev-mock-token-for-prototype';
 
 const DEV_USER = {
@@ -92,6 +92,7 @@ export async function verifyToken(req: Request, res: Response, next: NextFunctio
     }
 
     const decodedToken = await getAuth().verifyIdToken(token);
+    await authorizeRequest(req, decodedToken.uid);
     
     // Attach user info to request
     (req as AuthenticatedRequest).user = {
@@ -263,3 +264,39 @@ authRouter.patch('/me', verifyToken, async (req: Request, res: Response, next: N
     next(error);
   }
 });
+
+async function authorizeRequest(req: Request, uid: string) {
+  const group = req.baseUrl.toLowerCase();
+  const path = req.route.path;
+  if (group === '/api/auth' || group === '/api/upload' || group === '/api/classification') return;
+  if (group === '/api/intake' && ['/report', '/my-reports/:id/status'].includes(path)) return;
+  const db = getFirestore();
+  const role = (await db.collection('users').doc(uid).get()).get('role');
+  const coordinator = ['admin', 'ngo_admin', 'ngo_staff'].includes(role);
+  const deny = () => { throw createError('Access denied', 403, 'AUTH_FORBIDDEN'); };
+  if (group === '/api/dispatch' && path === '/reporter-confirm') {
+    const ref = req.body?.verificationRequestId;
+    if (typeof ref !== 'string' || !ref || ref.includes('/')) return deny();
+    if ((await db.collection('verificationRequests').doc(ref).get()).get('reporterId') !== uid) deny();
+    return;
+  }
+  if (coordinator) return;
+  if (group === '/api/intake' && path === '/reports/:id' && req.method === 'GET') {
+    const data = (await db.collection('needReports').doc(req.params.id).get()).data();
+    if (data?.reporterId !== uid && !(role === 'volunteer' && data?.assignedVolunteerId === uid)) deny();
+    return;
+  }
+  if (role !== 'volunteer') return deny();
+  if (group === '/api/dispatch' && path === '/tasks/:taskId/respond') return;
+  if (!['/api/inventory','/api/volunteer-app'].includes(group) && !(group === '/api/dispatch' && path === '/complete')) return deny();
+  if (req.params.volunteerId && req.params.volunteerId !== uid) return deny();
+  if (req.body?.volunteerId && req.body.volunteerId !== uid) return deny();
+  if (req.body?.senderId && (req.body.senderId !== uid || req.body.senderType !== 'volunteer')) return deny();
+  const id = req.params.taskId || req.body?.needReportId || req.body?.taskId;
+  if (id) {
+    if (typeof id !== 'string' || id.includes('/')) return deny();
+    const data = (await db.collection('needReports').doc(id).get()).data();
+    if (!data || data.assignedVolunteerId !== uid) return deny();
+    if (group === '/api/dispatch' && (req.body.reporterId !== data.reporterId || req.body.taskId !== id)) return deny();
+  }
+}

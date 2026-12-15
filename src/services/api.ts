@@ -1,3 +1,4 @@
+import { API_BASE_URL, DEV_MODE } from '../config/runtime';
 /**
  * API Service
  * Handles all communication with the backend API
@@ -11,12 +12,7 @@ import type {
   ClassificationResult 
 } from '../types';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api';
 
-// Prototype auth bypass can be enabled explicitly for hosted demos.
-const DEV_MODE =
-  import.meta.env.VITE_DEV_AUTH_BYPASS === 'true' ||
-  (import.meta.env.DEV && import.meta.env.VITE_DEV_AUTH_BYPASS !== 'false');
 const DEV_TOKEN = 'dev-mock-token-for-prototype';
 
 async function getAuthToken(): Promise<string | null> {
@@ -44,9 +40,13 @@ async function apiFetch<T>(
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
+      signal: options.signal ?? AbortSignal.timeout(45000),
       headers,
     });
 
+    if (!response.headers.get('content-type')?.includes('application/json')) {
+      return { success: false, error: { code: 'INVALID_RESPONSE', message: 'API unavailable (HTTP ' + response.status + '). Check API routing.' } };
+    }
     const data = await response.json();
     
     if (!response.ok) {
@@ -61,7 +61,7 @@ async function apiFetch<T>(
     return {
       success: false,
       error: {
-        message: error.message || 'Network error',
+        message: 'Cannot reach the API. Check your connection or retry later.',
         code: 'NETWORK_ERROR',
       },
     };
@@ -884,4 +884,8 @@ export async function generatePostCrisisReport(crisisId: string, zoneId: string)
     return { ...response, data: mapPostCrisisReport(response.data) };
   }
   return response;
+}
+
+export function getOwnReportStatus(id: string) {
+  return apiFetch<{ status: string }>('/intake/my-reports/' + encodeURIComponent(id) + '/status');
 }

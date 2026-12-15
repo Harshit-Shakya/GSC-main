@@ -39,6 +39,7 @@ import crisisRouter from './routes/crisis';
 import inventoryRouter from './routes/inventory';
 
 const app = express();
+if (process.env.VERCEL) app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3001;
 const THIRTY_MINUTES_MS = 30 * 60 * 1000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -61,17 +62,17 @@ function scheduleRecurringTask(taskName: string, intervalMs: number, runner: () 
 
 // Initialize Firebase Admin
 initializeFirebase();
-void verifyFirebaseRuntimeAvailability();
+if (!process.env.VERCEL) void verifyFirebaseRuntimeAvailability();
 
 // Middleware
 app.use(helmet());
 app.use(cors({
-  origin: process.env.ALLOWED_ORIGINS?.split(',') || ['http://localhost:5173'],
+  origin: process.env.ALLOWED_ORIGINS?.split(',').map(origin => origin.trim().replace(/\/$/, '')) || (process.env.NODE_ENV === 'production' ? ['https://gsc-main.vercel.app'] : ['http://localhost:5173']),
   credentials: true,
 }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+if (!process.env.VERCEL) app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
 // Health check
 app.get('/health', (req, res) => {
@@ -82,7 +83,7 @@ app.get('/api/health/deps', (req, res) => {
   res.json({
     success: true,
     data: {
-      firebase: getFirebaseStatus(),
+      firebase: { mode: getFirebaseStatus().mode },
       gemini: {
         configured: hasGeminiApiKey(),
         flashModel: getModelName('flash'),
@@ -113,6 +114,7 @@ app.use('/api/crisis', crisisRouter);
 // Error handling
 app.use(errorHandler);
 
+if (!process.env.VERCEL) {
 scheduleRecurringTask('urgency_decay', THIRTY_MINUTES_MS, runUrgencyDecay);
 scheduleRecurringTask('inventory_alerts', ONE_HOUR_MS, checkInventoryAlerts);
 
@@ -121,5 +123,7 @@ app.listen(PORT, () => {
   console.log(`🚀 SevaSetu Backend running on port ${PORT}`);
   console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
 });
+
+}
 
 export default app;

@@ -1,3 +1,4 @@
+import { getFirestore } from '../config/firebase';
 /**
  * Map API Routes
  * PRD: 5.2 Community Pulse Map API endpoints
@@ -14,7 +15,7 @@ const mapRouter = Router();
  * GET /api/map/layers
  * Get all map layers (active, in-progress, resolved)
  */
-mapRouter.get('/layers', async (req: Request, res: Response, next: NextFunction) => {
+mapRouter.get('/layers', verifyToken, async (req: Request, res: Response, next: NextFunction) => {
   try {
     // Optional bounds filtering
     const bounds = req.query.bounds ? JSON.parse(req.query.bounds as string) : undefined;
@@ -35,7 +36,7 @@ mapRouter.get('/layers', async (req: Request, res: Response, next: NextFunction)
  * GET /api/map/hexagon/:hexId
  * Get detailed data for a specific hexagon
  */
-mapRouter.get('/hexagon/:hexId', async (req: Request, res: Response, next: NextFunction) => {
+mapRouter.get('/hexagon/:hexId', verifyToken, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { hexId } = req.params;
     
@@ -93,6 +94,28 @@ mapRouter.get('/stats', async (req: Request, res: Response, next: NextFunction) 
     console.error('Get map stats error:', error);
     next(createError('Failed to fetch map statistics', 500, 'MAP_STATS_ERROR'));
   }
+});
+
+// Return totals only. Keep names, exact positions, IDs and case details private.
+mapRouter.get('/impact', async (req, res, next) => {
+  try {
+    const db = getFirestore();
+    const [reports, tasks] = await Promise.all([
+      db.collection('needReports').orderBy('createdAt', 'desc').limit(500).select('status','location.district','isPrivate').get(),
+      db.collection('dispatchTasks').limit(500).select('status','needReportId').get()
+    ]);
+    const district = String(req.query.district || '').toLowerCase();
+    const included = reports.docs.filter(d => !d.get('isPrivate') && (!district ||
+      String(d.get('location.district') || '').toLowerCase().replace(/[^a-z0-9]+/g,'-') === district));
+    const ids = new Set(included.map(d => d.id));
+    const related = tasks.docs.filter(d => ids.has(d.get('needReportId')));
+    res.set('Cache-Control','public, s-maxage=120');
+    res.json({success:true,data:{
+      reports:included.length, resolved:included.filter(d => d.get('status') === 'resolved').length,
+      tasks:related.length, completed:related.filter(d => d.get('status') === 'completed').length,
+      escalated:related.filter(d => d.get('status') === 'escalated').length
+    }});
+  } catch (err) { next(err); }
 });
 
 export default mapRouter;

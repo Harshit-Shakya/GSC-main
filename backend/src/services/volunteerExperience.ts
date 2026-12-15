@@ -160,7 +160,7 @@ export async function getVolunteerTaskFeed(volunteerId: string) {
         report.status === ReportStatus.IN_PROGRESS ||
         report.status === ReportStatus.CLASSIFIED
     );
-  const tasks = reports.map((report) => buildTaskCard(report, volunteer));
+  const tasks = reports.filter(report => report.assignedVolunteerId === volunteerId).map((report) => buildTaskCard(report, volunteer));
 
   return tasks;
 }
@@ -169,28 +169,22 @@ export async function acceptVolunteerTask(taskId: string, volunteerId: string) {
   const db = getFirestore();
   await ensureVolunteerRecord(volunteerId);
   const reportRef = db.collection('needReports').doc(taskId);
-  const reportDoc = await reportRef.get();
-
-  if (!reportDoc.exists) {
-    throw new Error('Task report not found');
-  }
-
-  await reportRef.update({
-    assignedVolunteerId: volunteerId,
-    status: ReportStatus.IN_PROGRESS,
-    updatedAt: new Date().toISOString(),
+  const volunteerRef = db.collection('volunteers').doc(volunteerId);
+  await db.runTransaction(async tx => {
+    const report = (await tx.get(reportRef)).data();
+    const volunteer = (await tx.get(volunteerRef)).data();
+    if (!report || report.assignedVolunteerId !== volunteerId) throw new Error('Assignment unavailable');
+    if (report.status === ReportStatus.IN_PROGRESS) return;
+    const active = Number(volunteer?.stats?.activeTasks || 0);
+    if (![ReportStatus.DISPATCHED, ReportStatus.CLASSIFIED].includes(report.status) || active >= 3) {
+      throw new Error('Assignment unavailable or capacity reached');
+    }
+    tx.update(reportRef, { status: ReportStatus.IN_PROGRESS, updatedAt: new Date().toISOString() });
+    tx.update(volunteerRef, {
+      availability: VolunteerAvailability.IN_TASK, updatedAt: new Date().toISOString(),
+      'stats.activeTasks': active + 1, 'stats.assignedTasks': Number(volunteer?.stats?.assignedTasks || 0) + 1
+    });
   });
-
-  await db.collection('volunteers').doc(volunteerId).set(
-    {
-      availability: VolunteerAvailability.IN_TASK,
-      updatedAt: new Date().toISOString(),
-      'stats.activeTasks': (await getActiveTasks(volunteerId)) + 1,
-      'stats.assignedTasks': (await getAssignedTasks(volunteerId)) + 1,
-    },
-    { merge: true }
-  );
-
   return { success: true };
 }
 

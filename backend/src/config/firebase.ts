@@ -22,6 +22,7 @@ function stringifyError(error: unknown): string {
 }
 
 function initializeMockFirebase(reason?: string): admin.app.App {
+  if (process.env.NODE_ENV === 'production') throw new Error('Firebase Admin unavailable. Check credentials and Firestore access.');
   firebaseMockMode = true;
   firebaseMode = 'mock';
   firebaseCredentialSource = 'none';
